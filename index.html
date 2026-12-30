@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="th">
+<head><link rel="icon" href="data:,"><meta name="robots" content="noindex"><script src="./sql-wasm.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ชงโคเกมส์ 2569 — ระบบบริหารจัดการมหกรรมกีฬาภายใน มรภ.บ้านสมเด็จเจ้าพระยา</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="offline-banner" class="offline-banner hidden" role="alert">
+    <span>ขาดการเชื่อมต่อเครือข่าย — ข้อมูลที่แสดงอาจไม่ล่าสุด กรุณาใช้เอกสารสำรองและรอการเชื่อมต่อก่อนส่งข้อมูลซ้ำ</span>
+  </div>
+
+  <div class="app-shell">
+    <!-- Desktop Sidebar / Mobile Drawer -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop hidden"></div>
+    <aside id="sidebar" class="sidebar" aria-label="เมนูหลัก">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">ช</div>
+        <div class="brand-text">
+          <div class="brand-title">ชงโคเกมส์ 2569</div>
+          <div class="brand-sub">มรภ.บ้านสมเด็จเจ้าพระยา</div>
+        </div>
+        <button id="sidebar-close-btn" class="icon-btn mobile-only" type="button" aria-label="ปิดเมนู">&times;</button>
+      </div>
+
+      <!-- Active Identity & Role Switcher -->
+      <div class="identity-card">
+        <div class="identity-label">บทบาทใช้งาน (โหมดข้อมูลตัวอย่าง)</div>
+        <div id="active-user-name" class="identity-name">กำลังโหลด...</div>
+        <div id="active-user-scope" class="identity-scope"></div>
+        <label class="sr-only" for="role-switcher">สลับบทบาทผู้ใช้งาน</label>
+        <select id="role-switcher" class="role-select"></select>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav" aria-label="นำทางโมดูล"></nav>
+
+      <div class="sidebar-footer">
+        <div class="sync-row">
+          <span id="sync-dot" class="sync-dot online"></span>
+          <span id="sync-label">เดโม · เก็บในเครื่อง</span>
+        </div>
+        <div id="last-sync-time" class="sync-time">อัปเดตล่าสุด --:-- น.</div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="icon-btn mobile-only" type="button" aria-label="เปิดเมนู">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div>
+            <h1 id="page-title" class="page-title">ภาพรวมชงโคเกมส์</h1>
+            <div id="page-subtitle" class="page-subtitle">ติดตามสถานะงาน ปัญหาเร่งด่วน และสิ่งที่ต้องดำเนินการต่อ</div>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div id="topbar-role-pill" class="role-pill desktop-only"></div>
+          <button id="notif-toggle-btn" class="btn btn-ghost btn-sm" type="button" aria-label="การแจ้งเตือน">
+            <span id="notif-icon"></span>
+            <span class="desktop-only">แจ้งเตือน</span>
+            <span id="notif-badge" class="count-badge hidden">0</span>
+          </button>
+          <button id="refresh-btn" class="btn btn-ghost btn-sm" type="button" title="รีเฟรชข้อมูล">
+            <span id="refresh-icon"></span>
+          </button>
+        </div>
+      </header>
+
+      <div id="demo-notice-bar" role="note" style="background:var(--warn-soft);border-bottom:1px solid var(--warn-border);color:#78350f;font-size:12px;padding:6px 14px;line-height:1.4;">
+        ข้อมูลตัวอย่างสำหรับสาธิตระบบ — รายชื่อ ช่องทางติดต่อ และสูตรคะแนนที่แสดงไม่ใช่ข้อมูลทางการ
+      </div>
+
+      <div style="background:#fff2cf;color:#614408;text-align:center;padding:6px;font-size:14px">เดโมชงโคเกมส์ · ข้อมูลจำลองแยกตามเบราว์เซอร์ กรุณางดกรอกข้อมูลจริง</div><main id="app-content" class="content" tabindex="-1">
+        <div class="loading-box">กำลังโหลดระบบชงโคเกมส์ 2569...</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom Navigation (360px single-handed ops) -->
+  <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="เมนูด่วนมือถือ"></nav>
+
+  <!-- Notifications Drawer / Modal Host -->
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

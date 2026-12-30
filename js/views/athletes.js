@@ -1,0 +1,451 @@
+import { apiGet, apiPost } from '../api.js';
+import { esc, facPill, statusBadge, openModal, toast } from '../ui.js';
+import { icon } from '../icons.js';
+
+export async function renderAthletes(container, ctx, params = {}) {
+  const { user, bootstrap, reload, setParams } = ctx;
+  const activeTab = params.tab || 'rosters';
+
+  let athData, rosData, repData;
+  try {
+    [athData, rosData, repData] = await Promise.all([
+      apiGet('/api/athletes'),
+      apiGet('/api/rosters'),
+      apiGet('/api/replacements'),
+    ]);
+  } catch (err) {
+    container.innerHTML = `<div class="callout callout-danger"><strong>จำกัดสิทธิ์การเข้าถึงข้อมูลนักกีฬา:</strong> ${esc(err.message)}</div>`;
+    return;
+  }
+
+  const isSports = user.role === 'sports_lead';
+  const canEditClub = ['club', 'sports_lead', 'admin_year'].includes(user.role);
+  const myFaculty = user.faculty_id ? bootstrap.faculties.find((f) => f.id === user.faculty_id) : null;
+
+  container.innerHTML = `
+    ${myFaculty ? `
+      <div class="callout callout-green">
+        <strong>ขอบเขตสิทธิ์สโมสรคณะ:</strong> คุณกำลังจัดการเฉพาะ ${facPill(myFaculty.name, myFaculty.color_name, myFaculty.color_hex)} — ระบบจำกัดสิทธิ์ให้ดูและแก้ไขได้เฉพาะข้อมูลของคณะตนเองเท่านั้น
+      </div>
+    ` : ''}
+
+    <div class="tabs">
+      <button class="tab-btn ${activeTab === 'rosters' ? 'active' : ''}" data-tab="rosters">รายชื่อทีมและโควตา (${rosData.rosters.length})</button>
+      <button class="tab-btn ${activeTab === 'replacements' ? 'active' : ''}" data-tab="replacements">คำร้องเปลี่ยนตัว (${repData.replacements.length})</button>
+      <button class="tab-btn ${activeTab === 'athletes' ? 'active' : ''}" data-tab="athletes">ทะเบียนนักกีฬา (${athData.athletes.length})</button>
+      <button class="tab-btn ${activeTab === 'varsity' ? 'active' : ''}" data-tab="varsity">รายชื่อตัวแทนมหาวิทยาลัย</button>
+    </div>
+
+    ${activeTab === 'rosters' ? `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${icon('users')} รายชื่อส่งเข้าแข่งขัน (7 คณะ · 21 ประเภท)</h2>
+            <div class="panel-sub">ใช้เช็กอินได้เฉพาะรายชื่อที่อนุมัติแล้ว · หากยังไม่มีรายชื่อตัวแทนมหาวิทยาลัยอ้างอิง ระบบจะขึ้นสถานะ "รอตรวจสอบด้วยคน"</div>
+          </div>
+          ${canEditClub ? '<button class="btn btn-primary" id="btn-new-roster">+ ส่งรายชื่อเข้าแข่งขัน</button>' : ''}
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ทีมและประเภทกีฬา</th><th>คณะ</th><th>นักกีฬา (รุ่น)</th><th>ผลตรวจโควตา</th><th>สถานะอนุมัติ</th><th>จัดการ</th></tr></thead>
+            <tbody>
+              ${rosData.rosters.map((r) => `
+                <tr>
+                  <td><strong>${esc(r.category_name)}</strong><div style="font-size:11.5px;color:var(--ink-soft);">${esc(r.team_label)}</div></td>
+                  <td>${facPill(r.faculty_short, r.color_name, r.color_hex)}</td>
+                  <td>
+                    <strong>${r.members.length} คน</strong> <span class="badge">รุ่น ${r.version}</span>
+                    <div style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">${r.members.map((m) => `${esc(m.full_name)} (${esc(m.student_id)})`).join(', ')}</div>
+                  </td>
+                  <td>
+                    ${statusBadge(r.quota_check_status)}
+                    <div style="font-size:11.5px;color:var(--ink-muted);margin-top:3px;">${esc(r.quota_note || '-')}</div>
+                  </td>
+                  <td>
+                    ${statusBadge(r.status)}
+                    ${r.review_note ? `<div style="font-size:11.5px;color:var(--ink-soft);margin-top:2px;">${esc(r.review_note)}</div>` : ''}
+                  </td>
+                  <td>
+                    <div class="btn-row">
+                      ${isSports && r.status !== 'approved' ? `
+                        <button class="btn btn-primary btn-sm" data-review-roster="${esc(r.id)}" data-decision="approved" data-needs-manual="${r.quota_check_status === 'pending_manual_review' ? '1' : '0'}">อนุมัติ</button>
+                        <button class="btn btn-danger btn-sm" data-review-roster="${esc(r.id)}" data-decision="returned">ส่งคืน</button>
+                      ` : ''}
+                      ${canEditClub && r.status === 'approved' ? `<button class="btn btn-sm" data-req-replace="${esc(r.id)}">ขอเปลี่ยนตัว</button>` : ''}
+                    </div>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : activeTab === 'replacements' ? `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${icon('refresh')} คำร้องขอเปลี่ยนตัวนักกีฬา</h2>
+            <div class="panel-sub">ระหว่างรอพิจารณาหรือหากไม่อนุมัติ รายชื่อสนามยังคงเดิม — เมื่ออนุมัติจะอัปเดตรุ่นรายชื่อ ตรวจโควตาและเวลาชนใหม่ทันที</div>
+          </div>
+          ${canEditClub || user.role === 'field_staff' ? '<button class="btn btn-primary" id="btn-new-replace">+ ยื่นคำร้องเปลี่ยนตัว</button>' : ''}
+        </div>
+        ${repData.replacements.length ? repData.replacements.map((rr) => `
+          <div class="item-card ${rr.status === 'pending' ? 'highlight-warn' : ''}">
+            <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;">
+              <div>
+                <strong>${esc(rr.category_name)}</strong> · ${facPill(rr.faculty_short, '', rr.color_hex)}
+                <span class="badge">รายชื่อปัจจุบัน รุ่น ${rr.roster_version}</span>
+                ${rr.reported_channel === 'phone' ? '<span class="badge badge-blue">บันทึกแทนหลังรับแจ้งทางโทรศัพท์</span>' : ''}
+              </div>
+              ${statusBadge(rr.status)}
+            </div>
+            <div style="margin:8px 0;font-size:13px;">
+              <strong>ออก:</strong> ${esc(rr.out_full_name)} (${esc(rr.out_student_id)}) →
+              <strong style="color:var(--brand);">เข้า:</strong> ${esc(rr.in_full_name)} (${esc(rr.in_student_id)})
+            </div>
+            <div class="meta-row">
+              <span>เหตุผล: ${esc(rr.reason)}</span>
+              <span>ผู้แจ้ง: ${esc(rr.reported_by_name)}</span>
+              ${rr.quota_warning ? `<span>ตรวจโควตา: ${esc(rr.quota_warning)}</span>` : ''}
+            </div>
+            ${rr.conflict_warning ? `<div class="callout callout-warn" style="margin:8px 0 4px;padding:7px 10px;font-size:12px;">${esc(rr.conflict_warning)}</div>` : ''}
+            ${rr.decision_note ? `<div style="font-size:12px;color:var(--ink-muted);margin-top:4px;">บันทึกการพิจารณา: ${esc(rr.decision_note)}</div>` : ''}
+            ${isSports && rr.status === 'pending' ? `
+              <div class="btn-row" style="margin-top:10px;">
+                <button class="btn btn-primary btn-sm" data-decide-rep="${esc(rr.id)}" data-decision="approved">อนุมัติและอัปเดตรายชื่อสนาม</button>
+                <button class="btn btn-danger btn-sm" data-decide-rep="${esc(rr.id)}" data-decision="rejected">ไม่อนุมัติ (คงรายชื่อเดิม)</button>
+              </div>
+            ` : ''}
+          </div>
+        `).join('') : '<div class="empty-box">ยังไม่มีคำร้องขอเปลี่ยนตัวนักกีฬา</div>'}
+      </div>
+    ` : activeTab === 'athletes' ? `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${icon('users')} ทะเบียนนักกีฬากลาง</h2>
+            <div class="panel-sub">แยกชนิดกีฬาออกจากประเภทในกีฬาเดียวกัน · เพิ่มรายชื่อครั้งเดียวด้วยรหัสนักศึกษาแล้วเลือกลงแข่งได้หลายรายการภายใต้เพดานที่กำหนด</div>
+          </div>
+          ${canEditClub ? '<button class="btn btn-primary" id="btn-new-athlete">+ เพิ่มนักกีฬา</button>' : ''}
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ-สกุล</th><th>คณะ</th><th>ชั้นปี</th><th>จำนวนชนิดกีฬาและประเภทที่ลง</th><th>หลักฐานบัตร</th></tr></thead>
+            <tbody>
+              ${athData.athletes.map((a) => `
+                <tr>
+                  <td><code>${esc(a.student_id)}</code></td>
+                  <td><strong>${esc(a.full_name)}</strong></td>
+                  <td>${facPill(a.faculty_short, a.color_name, a.color_hex)}</td>
+                  <td>ปี ${a.year_level}</td>
+                  <td><strong>${a.distinct_sports_count} ชนิดกีฬา</strong> (${a.distinct_categories_count} ประเภท)</td>
+                  <td>${a.photo_status === 'verified' ? '<span class="badge badge-green">ตรวจหลักฐานแล้ว</span>' : '<span class="badge badge-warn">รอตรวจหลักฐาน</span>'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : `
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${icon('shield')} รายชื่อตัวแทนมหาวิทยาลัยและโควตารายชนิดกีฬา</h2>
+            <div class="panel-sub">กีฬาที่ยังไม่มีรายชื่ออ้างอิงจะถูกติดป้าย "รอตรวจสอบด้วยคน" เสมอจนกว่าฝ่ายกีฬาจะนำเข้ารายชื่อยืนยัน</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ชนิดกีฬา</th><th>โควตาตัวแทนต่อทีม</th><th>สถานะรายชื่ออ้างอิง</th><th>รุ่นข้อมูลและแหล่งที่มา</th><th>จัดการ</th></tr></thead>
+            <tbody>
+              ${bootstrap.sports.map((s) => `
+                <tr>
+                  <td><strong>${esc(s.name)}</strong></td>
+                  <td>สูงสุด ${s.max_varsity_quota ?? '-'} คน</td>
+                  <td>${s.varsity_list_status === 'verified' ? '<span class="badge badge-green">มีรายชื่อยืนยันแล้ว</span>' : '<span class="badge badge-warn">ยังไม่มีรายชื่ออ้างอิง (รอตรวจสอบด้วยคน)</span>'}</td>
+                  <td>${esc(s.varsity_list_version || '-')} · ${esc(s.varsity_list_source || '-')}</td>
+                  <td>${isSports ? `<button class="btn btn-sm" data-import-varsity="${esc(s.id)}" data-sport-name="${esc(s.name)}">นำเข้าหรืออัปเดตรายชื่อ</button>` : '-'}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `}
+  `;
+
+  container.querySelectorAll('[data-tab]').forEach((b) => {
+    b.addEventListener('click', () => setParams({ ...params, tab: b.dataset.tab }));
+  });
+
+  // Add Athlete
+  const newAthBtn = container.querySelector('#btn-new-athlete');
+  if (newAthBtn) {
+    newAthBtn.addEventListener('click', () => {
+      openModal('เพิ่มนักกีฬาใหม่เข้าทะเบียนคณะ', `
+        <form id="form-ath" class="form-grid">
+          <div class="form-field">
+            <label class="form-label">รหัสนักศึกษา *</label>
+            <input class="input" name="student_id" required placeholder="ระบุรหัสนักศึกษา 10 หลัก" />
+          </div>
+          <div class="form-field">
+            <label class="form-label">ชื่อ-สกุล *</label>
+            <input class="input" name="full_name" required placeholder="ระบุชื่อและนามสกุล" />
+          </div>
+          <div class="form-field">
+            <label class="form-label">คณะ</label>
+            <select class="input" name="faculty_id" ${user.role === 'club' ? 'disabled' : ''}>
+              ${bootstrap.faculties.map((f) => `<option value="${esc(f.id)}" ${(user.faculty_id || 'fac-eng') === f.id ? 'selected' : ''}>${esc(f.name)} (${esc(f.color_name)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label">ชั้นปี</label>
+            <input class="input" type="number" name="year_level" value="2" min="1" max="5" />
+          </div>
+          <div class="form-field full btn-row" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary">บันทึกนักกีฬา</button>
+          </div>
+        </form>
+      `, (body, close) => {
+        body.querySelector('#form-ath').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = Object.fromEntries(new FormData(e.target).entries());
+          if (user.role === 'club') fd.faculty_id = user.faculty_id;
+          try {
+            await apiPost('/api/athletes', fd);
+            toast('เพิ่มนักกีฬาเข้าทะเบียนเรียบร้อย', 'success');
+            close();
+            await reload();
+          } catch (err) { toast(err.message, 'error'); }
+        });
+      });
+    });
+  }
+
+  // Submit Roster
+  const newRosterBtn = container.querySelector('#btn-new-roster');
+  if (newRosterBtn) {
+    newRosterBtn.addEventListener('click', () => {
+      const defFac = user.faculty_id || 'fac-eng';
+      const facAthletes = (fid) => athData.athletes.filter((a) => a.faculty_id === fid);
+      openModal('ส่งรายชื่อนักกีฬาเข้าแข่งขัน', `
+        <form id="form-roster" class="form-grid">
+          <div class="form-field">
+            <label class="form-label">คณะ</label>
+            <select class="input" name="faculty_id" id="ros-fac" ${user.role === 'club' ? 'disabled' : ''}>
+              ${bootstrap.faculties.map((f) => `<option value="${esc(f.id)}" ${defFac === f.id ? 'selected' : ''}>${esc(f.short_name)} (${esc(f.color_name)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-field">
+            <label class="form-label">ประเภทกีฬา (21 ประเภท)</label>
+            <select class="input" name="category_id">
+              ${bootstrap.categories.map((c) => `<option value="${esc(c.id)}">${esc(c.full_name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="form-field full">
+            <label class="form-label">เลือกนักกีฬาในคณะ (เลือกได้หลายคน)</label>
+            <div id="ros-ath-list" style="max-height:180px;overflow-y:auto;border:1px solid var(--line);border-radius:8px;padding:8px;"></div>
+          </div>
+          <div class="form-field full btn-row" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary">ส่งรายชื่อให้ฝ่ายกีฬาตรวจ</button>
+          </div>
+        </form>
+      `, (body, close) => {
+        const listEl = body.querySelector('#ros-ath-list');
+        const facSel = body.querySelector('#ros-fac');
+        const renderCheckboxes = () => {
+          const list = facAthletes(user.role === 'club' ? user.faculty_id : facSel.value);
+          listEl.innerHTML = list.length ? list.map((a) => `
+            <label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer;">
+              <input type="checkbox" name="ath" value="${esc(a.id)}" />
+              <span><strong>${esc(a.full_name)}</strong> (${esc(a.student_id)})</span>
+            </label>
+          `).join('') : '<div style="color:var(--ink-soft);">ยังไม่มีนักกีฬาในคณะนี้ กรุณาเพิ่มที่แท็บทะเบียนนักกีฬาก่อน</div>';
+        };
+        renderCheckboxes();
+        facSel.addEventListener('change', renderCheckboxes);
+
+        body.querySelector('#form-roster').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const athlete_ids = Array.from(listEl.querySelectorAll('input:checked')).map((i) => i.value);
+          const category_id = body.querySelector('[name=category_id]').value;
+          const faculty_id = user.role === 'club' ? user.faculty_id : facSel.value;
+          try {
+            await apiPost('/api/rosters', { faculty_id, category_id, athlete_ids, submit: true });
+            toast('ส่งรายชื่อและตรวจโควตาเบื้องต้นเรียบร้อย', 'success');
+            close();
+            await reload();
+          } catch (err) { toast(err.message, 'error'); }
+        });
+      });
+    });
+  }
+
+  // Review Roster (Sports Lead)
+  container.querySelectorAll('[data-review-roster]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.dataset.reviewRoster;
+      const decision = btn.dataset.decision;
+      const needsManual = btn.dataset.needsManual === '1';
+      if (decision === 'returned' || needsManual) {
+        openModal(decision === 'approved' ? 'ยืนยันการตรวจโควตาด้วยคน (ไม่มีรายชื่ออ้างอิง)' : 'ส่งคืนรายชื่อให้สโมสรแก้ไข', `
+          <form id="form-rev-ros" class="form-grid">
+            <div class="form-field full">
+              <label class="form-label">${decision === 'approved' ? 'บันทึกหลักฐานการตรวจสิทธิ์ด้วยคน *' : 'เหตุผลที่ส่งคืน *'}</label>
+              <textarea class="input" name="note" required placeholder="ระบุรายละเอียดที่ตรวจสอบแล้ว"></textarea>
+            </div>
+            <div class="form-field full btn-row" style="justify-content:flex-end;">
+              <button type="submit" class="btn ${decision === 'approved' ? 'btn-primary' : 'btn-danger'}">ยืนยัน</button>
+            </div>
+          </form>
+        `, (body, close) => {
+          body.querySelector('#form-rev-ros').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const note = new FormData(e.target).get('note');
+            try {
+              await apiPost(`/api/rosters/${id}/review`, { decision, review_note: note, manual_override_note: note });
+              toast('บันทึกผลตรวจรายชื่อเรียบร้อย', 'success');
+              close();
+              await reload();
+            } catch (err) { toast(err.message, 'error'); }
+          });
+        });
+        return;
+      }
+      try {
+        await apiPost(`/api/rosters/${id}/review`, { decision: 'approved' });
+        toast('อนุมัติรายชื่อพร้อมใช้เช็กอินที่สนามแล้ว', 'success');
+        await reload();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  });
+
+  // Replacement Modal
+  const openReplaceModal = (preRosterId = '') => {
+    const approvedRosters = rosData.rosters.filter((r) => r.status === 'approved');
+    if (!approvedRosters.length) {
+      toast('ยังไม่มีรายชื่อที่อนุมัติแล้วสำหรับขอเปลี่ยนตัว', 'error');
+      return;
+    }
+    const initialId = preRosterId || approvedRosters[0].id;
+    openModal('ยื่นคำร้องขอเปลี่ยนตัวนักกีฬา', `
+      <form id="form-rep" class="form-grid">
+        <div class="form-field full">
+          <label class="form-label">ทีมและรายการที่ขอเปลี่ยนตัว</label>
+          <select class="input" name="roster_id" id="rep-roster">
+            ${approvedRosters.map((r) => `<option value="${esc(r.id)}" ${r.id === initialId ? 'selected' : ''}>${esc(r.team_label)} (รุ่น ${r.version})</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label">นักกีฬาที่ออก</label>
+          <select class="input" name="out_athlete_id" id="rep-out"></select>
+        </div>
+        <div class="form-field">
+          <label class="form-label">นักกีฬาที่เข้า (คณะเดียวกัน)</label>
+          <select class="input" name="in_athlete_id" id="rep-in"></select>
+        </div>
+        <div class="form-field">
+          <label class="form-label">ช่องทางแจ้ง</label>
+          <select class="input" name="reported_channel">
+            <option value="web">ยื่นผ่านระบบ</option>
+            <option value="phone">เจ้าหน้าที่รับแจ้งทางโทรศัพท์และบันทึกแทน</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label class="form-label">ชื่อผู้แจ้ง</label>
+          <input class="input" name="reported_by_name" value="${esc(user.full_name)}" />
+        </div>
+        <div class="form-field full">
+          <label class="form-label">เหตุผลและหลักฐานประกอบ *</label>
+          <textarea class="input" name="reason" required placeholder="เช่น บาดเจ็บระหว่างซ้อม มีใบรับรองห้องพยาบาล"></textarea>
+        </div>
+        <div class="form-field full btn-row" style="justify-content:flex-end;">
+          <button type="submit" class="btn btn-primary">ส่งคำร้องให้ฝ่ายกีฬาพิจารณา</button>
+        </div>
+      </form>
+    `, (body, close) => {
+      const rosSel = body.querySelector('#rep-roster');
+      const outSel = body.querySelector('#rep-out');
+      const inSel = body.querySelector('#rep-in');
+      const populate = () => {
+        const r = approvedRosters.find((x) => x.id === rosSel.value);
+        if (!r) return;
+        const memberIds = new Set(r.members.map((m) => m.athlete_id));
+        outSel.innerHTML = r.members.map((m) => `<option value="${esc(m.athlete_id)}">${esc(m.full_name)} (${esc(m.student_id)})</option>`).join('');
+        const candidates = athData.athletes.filter((a) => a.faculty_id === r.faculty_id && !memberIds.has(a.id));
+        inSel.innerHTML = candidates.length
+          ? candidates.map((a) => `<option value="${esc(a.id)}">${esc(a.full_name)} (${esc(a.student_id)})</option>`).join('')
+          : '<option value="">— ไม่มีนักกีฬาสำรองอื่นในคณะ —</option>';
+      };
+      populate();
+      rosSel.addEventListener('change', populate);
+
+      body.querySelector('#form-rep').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          await apiPost('/api/replacements', Object.fromEntries(new FormData(e.target).entries()));
+          toast('ส่งคำร้องเปลี่ยนตัวแล้ว รายชื่อสนามยังคงเดิมจนกว่าฝ่ายกีฬาจะอนุมัติ', 'success');
+          close();
+          await reload();
+        } catch (err) { toast(err.message, 'error'); }
+      });
+    });
+  };
+
+  const newRepBtn = container.querySelector('#btn-new-replace');
+  if (newRepBtn) newRepBtn.addEventListener('click', () => openReplaceModal());
+  container.querySelectorAll('[data-req-replace]').forEach((b) => b.addEventListener('click', () => openReplaceModal(b.dataset.reqReplace)));
+
+  // Decide Replacement
+  container.querySelectorAll('[data-decide-rep]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await apiPost(`/api/replacements/${btn.dataset.decideRep}/decide`, { decision: btn.dataset.decision });
+        toast(res.roster_updated ? `อนุมัติเปลี่ยนตัวและอัปเดตรายชื่อสนามเป็นรุ่น ${res.roster.version} แล้ว` : 'ปฏิเสธคำร้องแล้ว รายชื่อสนามยังคงเดิม', 'success');
+        await reload();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  });
+
+  // Import Varsity List
+  container.querySelectorAll('[data-import-varsity]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sportId = btn.dataset.importVarsity;
+      const sportName = btn.dataset.sportName;
+      openModal(`นำเข้ารายชื่อตัวแทนมหาวิทยาลัย: ${sportName}`, `
+        <form id="form-varsity" class="form-grid">
+          <div class="form-field">
+            <label class="form-label">ชื่อรุ่นข้อมูล *</label>
+            <input class="input" name="version" value="รายชื่อตัวแทน 2569 ฉบับอัปเดต" required />
+          </div>
+          <div class="form-field">
+            <label class="form-label">แหล่งที่มา *</label>
+            <input class="input" name="source" value="สำนักกิจการนักศึกษา มรภ.บ้านสมเด็จเจ้าพระยา" required />
+          </div>
+          <div class="form-field full">
+            <label class="form-label">รายชื่อตัวแทน (รหัสนักศึกษา,ชื่อ-สกุล บรรทัดละ 1 คน หรือเว้นว่างหากไม่มีตัวแทน)</label>
+            <textarea class="input" name="lines" placeholder="รหัสนักศึกษา,ชื่อ-นามสกุล"></textarea>
+          </div>
+          <div class="form-field full btn-row" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-primary">นำเข้ารายชื่อและตรวจโควตาใหม่</button>
+          </div>
+        </form>
+      `, (body, close) => {
+        body.querySelector('#form-varsity').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = Object.fromEntries(new FormData(e.target).entries());
+          const entries = String(fd.lines || '').split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+            const [student_id, full_name] = l.split(',').map((s) => s.trim());
+            return { student_id, full_name: full_name || student_id };
+          });
+          try {
+            await apiPost(`/api/sports/${sportId}/varsity-list`, { version: fd.version, source: fd.source, entries });
+            toast('นำเข้ารายชื่อตัวแทนมหาวิทยาลัยและคำนวณโควตาใหม่เรียบร้อย', 'success');
+            close();
+            await reload();
+          } catch (err) { toast(err.message, 'error'); }
+        });
+      });
+    });
+  });
+}
