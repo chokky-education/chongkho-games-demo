@@ -1,6 +1,6 @@
-import { apiGet, apiPost } from '../api.js';
-import { esc, fmtDateThai, facPill, statusBadge, openModal, toast } from '../ui.js';
-import { icon } from '../icons.js';
+import { apiGet, apiPost } from '../api.js?v=1.1.0';
+import { esc, fmtDateThai, facPill, statusBadge, openModal, toast } from '../ui.js?v=1.1.0';
+import { icon } from '../icons.js?v=1.1.0';
 
 function isProtectedMatch(m) {
   return (
@@ -94,6 +94,7 @@ export async function renderSchedule(container, ctx, params = {}) {
                 </td>
                 <td>
                   ${statusBadge(m.schedule_status)}
+                  ${m.checkin_window?.needs_recheck ? '<div style="color:var(--warn);font-size:11.5px;margin-top:3px;">• ช่วงเช็กอินเฉพาะแมตช์รอตรวจซ้ำหลังเลื่อนแข่ง</div>' : ''}
                   ${m.conflicts && m.conflicts.length ? m.conflicts.map((cf) => `<div style="color:var(--danger);font-size:11.5px;margin-top:3px;">• ${esc(cf.message)}</div>`).join('') : '<div style="color:var(--brand);font-size:11.5px;margin-top:3px;">ไม่พบเวลาชน</div>'}
                   ${m.warnings && m.warnings.length ? m.warnings.map((w) => `<div style="color:var(--warn);font-size:11.5px;margin-top:2px;">• ${esc(w.message)}</div>`).join('') : ''}
                 </td>

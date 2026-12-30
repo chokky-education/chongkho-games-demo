@@ -1,6 +1,6 @@
-import { apiGet } from '../api.js';
-import { esc, fmtDateThai, fmtTime24, facPill, statusBadge, openModal, toast } from '../ui.js';
-import { icon } from '../icons.js';
+import { apiGet } from '../api.js?v=1.1.0';
+import { esc, fmtDateThai, fmtTime24, facPill, statusBadge, openModal, toast } from '../ui.js?v=1.1.0';
+import { icon } from '../icons.js?v=1.1.0';
 
 function courtLineworkSvg() {
   return `

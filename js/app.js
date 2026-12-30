@@ -1,15 +1,15 @@
-import { apiGet, apiPost, setActiveUserId, subscribeLiveUpdates } from './api.js';
-import { esc, fmtTime24, openModal, closeModal, toast } from './ui.js';
-import { icon } from './icons.js';
-import { renderDashboard } from './views/dashboard.js';
-import { renderTasks } from './views/tasks.js';
-import { renderDocs } from './views/docs.js';
-import { renderAthletes } from './views/athletes.js';
-import { renderSchedule } from './views/schedule.js';
-import { renderMatches } from './views/matches.js';
-import { renderVenuesEquipment } from './views/venues_equipment.js';
-import { renderShowOps } from './views/show_ops.js';
-import { renderSupport, renderPr, renderPublic } from './views/support_pr.js';
+import { apiGet, apiPost, setActiveUserId, subscribeLiveUpdates } from './api.js?v=1.1.0';
+import { esc, fmtTime24, openModal, closeModal, toast } from './ui.js?v=1.1.0';
+import { icon } from './icons.js?v=1.1.0';
+import { renderDashboard } from './views/dashboard.js?v=1.1.0';
+import { renderTasks } from './views/tasks.js?v=1.1.0';
+import { renderDocs } from './views/docs.js?v=1.1.0';
+import { renderAthletes } from './views/athletes.js?v=1.1.0';
+import { renderSchedule } from './views/schedule.js?v=1.1.0';
+import { renderMatches } from './views/matches.js?v=1.1.0';
+import { renderVenuesEquipment } from './views/venues_equipment.js?v=1.1.0';
+import { renderShowOps } from './views/show_ops.js?v=1.1.0';
+import { renderSupport, renderPr, renderPublic } from './views/support_pr.js?v=1.1.0';
 
 const NAV_GROUPS = [
   {
@@ -176,6 +176,9 @@ function resolveRouteForRole(route, params, role, { isRoleChange = false, prevRo
 function isFormInProgress() {
   const modalRoot = document.getElementById('modal-root');
   if (modalRoot && !modalRoot.classList.contains('hidden')) return true;
+  if (document.getElementById('checkin-camera-active')) return true;
+  if (document.querySelector('[data-dirty="1"]')) return true;
+  if (document.getElementById('checkin-station-root')) return true;
   const appContent = document.getElementById('app-content');
   const active = document.activeElement;
   if (active && appContent && appContent.contains(active)) {

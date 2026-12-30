@@ -1,6 +1,6 @@
-import { apiGet, apiPost } from '../api.js';
-import { esc, fmtDateThai, statusBadge, openModal, toast } from '../ui.js';
-import { icon } from '../icons.js';
+import { apiGet, apiPost } from '../api.js?v=1.1.0';
+import { esc, fmtDateThai, statusBadge, openModal, toast } from '../ui.js?v=1.1.0';
+import { icon } from '../icons.js?v=1.1.0';
 
 function cueStatusBadge(status) {
   if (status === 'live') return '<span class="badge badge-green">กำลังดำเนินการ</span>';

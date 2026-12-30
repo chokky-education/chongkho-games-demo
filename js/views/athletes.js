@@ -1,23 +1,31 @@
-import { apiGet, apiPost } from '../api.js';
-import { esc, facPill, statusBadge, openModal, toast } from '../ui.js';
-import { icon } from '../icons.js';
+import { apiGet, apiPost } from '../api.js?v=1.1.0';
+import { esc, facPill, statusBadge, openModal, toast } from '../ui.js?v=1.1.0';
+import { icon } from '../icons.js?v=1.1.0';
 
 export async function renderAthletes(container, ctx, params = {}) {
   const { user, bootstrap, reload, setParams } = ctx;
   const activeTab = params.tab || 'rosters';
 
-  let athData, rosData, repData;
+  const canSeePasses = ['club', 'sports_lead', 'director', 'president', 'admin_year'].includes(user.role);
+  const canManagePasses = ['club', 'sports_lead', 'admin_year'].includes(user.role);
+  const filterPassFac = params.pass_faculty_id || '';
+
+  let athData, rosData, repData, passData;
   try {
-    [athData, rosData, repData] = await Promise.all([
+    [athData, rosData, repData, passData] = await Promise.all([
       apiGet('/api/athletes'),
       apiGet('/api/rosters'),
       apiGet('/api/replacements'),
+      canSeePasses
+        ? apiGet(`/api/passes${user.role !== 'club' && filterPassFac ? `?faculty_id=${encodeURIComponent(filterPassFac)}` : ''}`)
+        : Promise.resolve({ passes: [] }),
     ]);
   } catch (err) {
     container.innerHTML = `<div class="callout callout-danger"><strong>จำกัดสิทธิ์การเข้าถึงข้อมูลนักกีฬา:</strong> ${esc(err.message)}</div>`;
     return;
   }
 
+  const passes = passData.passes || [];
   const isSports = user.role === 'sports_lead';
   const canEditClub = ['club', 'sports_lead', 'admin_year'].includes(user.role);
   const myFaculty = user.faculty_id ? bootstrap.faculties.find((f) => f.id === user.faculty_id) : null;
@@ -31,6 +39,7 @@ export async function renderAthletes(container, ctx, params = {}) {
 
     <div class="tabs">
       <button class="tab-btn ${activeTab === 'rosters' ? 'active' : ''}" data-tab="rosters">รายชื่อทีมและโควตา (${rosData.rosters.length})</button>
+      ${canSeePasses ? `<button class="tab-btn ${activeTab === 'passes' ? 'active' : ''}" data-tab="passes">บัตรนักกีฬา QR (${passes.length})</button>` : ''}
       <button class="tab-btn ${activeTab === 'replacements' ? 'active' : ''}" data-tab="replacements">คำร้องเปลี่ยนตัว (${repData.replacements.length})</button>
       <button class="tab-btn ${activeTab === 'athletes' ? 'active' : ''}" data-tab="athletes">ทะเบียนนักกีฬา (${athData.athletes.length})</button>
       <button class="tab-btn ${activeTab === 'varsity' ? 'active' : ''}" data-tab="varsity">รายชื่อตัวแทนมหาวิทยาลัย</button>
@@ -76,6 +85,108 @@ export async function renderAthletes(container, ctx, params = {}) {
                   </td>
                 </tr>
               `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    ` : activeTab === 'passes' && canSeePasses ? `
+      <div class="callout callout-info">
+        <strong>บัตรนักกีฬาหนึ่งใบต่อหนึ่งงาน (PASS-01 / PORTAL-01):</strong>
+        นักกีฬาที่ได้รับอนุมัติรายชื่อจะได้บัตรถาวรใบเดียวใช้ได้ทุกชนิดกีฬาในงานนี้ ·
+        ส่ง <strong>ลิงก์ส่วนตัว</strong> และ <strong>รหัสเปิดบัตร 6 หลัก (ใช้ครั้งเดียว)</strong> แยกกันให้นักกีฬาเพื่อยืนยันอุปกรณ์ครั้งแรก ·
+        หากเปลี่ยนเครื่องให้ออกรหัสใหม่ (ยกเลิกเครื่องเดิมอัตโนมัติ) และหากบัตรหาย/ภาพหลุดให้ออกบัตรใหม่เพื่อยกเลิก QR เดิม
+      </div>
+
+      <div class="grid grid-4" style="margin-bottom:14px;">
+        <div class="kpi-card">
+          <div class="kpi-label">บัตรใช้งานได้</div>
+          <div class="kpi-value" style="color:var(--brand);">${passes.filter((p) => p.status === 'active').length}</div>
+          <div class="kpi-foot">จากทั้งหมด ${passes.length} บัตร</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">ยืนยันอุปกรณ์แล้ว</div>
+          <div class="kpi-value">${passes.filter((p) => p.active_sessions_count > 0).length}</div>
+          <div class="kpi-foot">เปิดดูบัตรและตารางได้ทันที</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">ลงแข่งหลายชนิดกีฬา</div>
+          <div class="kpi-value">${passes.filter((p) => p.distinct_sports_count > 1).length}</div>
+          <div class="kpi-foot">ใช้ QR เดิมใบเดียวทั้งงาน</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">ระงับ / ยกเลิก</div>
+          <div class="kpi-value" style="color:${passes.some((p) => p.status !== 'active') ? 'var(--danger)' : 'var(--ink)'};">${passes.filter((p) => p.status !== 'active').length}</div>
+          <div class="kpi-foot">ประวัติเช็กอินเดิมยังคงอยู่</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <h2 class="panel-title">${icon('shield')} บัตรนักกีฬาดิจิทัล ลิงก์ส่วนตัว และรหัสเปิดบัตร</h2>
+            <div class="panel-sub">รหัส 6 หลักไม่ถูกบันทึกในประวัติงานหรือระบบแจ้งเตือนกลาง และแสดงเฉพาะตอนสร้างใหม่เท่านั้น</div>
+          </div>
+          ${user.role !== 'club' ? `
+            <select class="input" id="pass-fac-filter" style="width:auto;min-width:190px;">
+              <option value="">ทุกคณะ (7 คณะ)</option>
+              ${bootstrap.faculties.map((f) => `<option value="${esc(f.id)}" ${filterPassFac === f.id ? 'selected' : ''}>${esc(f.short_name)} (สี${esc(f.color_name)})</option>`).join('')}
+            </select>
+          ` : ''}
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>นักกีฬา</th>
+                <th>คณะ</th>
+                <th>รายการที่อนุมัติ</th>
+                <th>สถานะบัตรและอุปกรณ์</th>
+                <th>จัดการลิงก์ รหัส และบัตร</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${passes.length ? passes.map((p) => `
+                <tr>
+                  <td>
+                    <strong>${esc(p.full_name)}</strong>
+                    <div style="font-size:11.5px;color:var(--ink-soft);"><code>${esc(p.student_id)}</code> · รุ่นบัตร v${p.pass_version}</div>
+                  </td>
+                  <td>${facPill(p.faculty_short, p.color_name, p.color_hex)}</td>
+                  <td>
+                    <strong>${p.distinct_sports_count} ชนิดกีฬา</strong> (${p.approved_categories.length} ประเภท)
+                    <div style="font-size:11.5px;color:var(--ink-muted);margin-top:2px;">
+                      ${p.approved_categories.length ? p.approved_categories.map((c) => esc(c.category_name)).join(', ') : 'ไม่มีรายการที่อนุมัติ'}
+                    </div>
+                  </td>
+                  <td>
+                    ${statusBadge(p.status)}
+                    <div style="font-size:11.5px;color:var(--ink-muted);margin-top:3px;">
+                      ${p.active_sessions_count > 0 ? `จำเครื่องแล้ว ${p.active_sessions_count} เครื่อง` : 'ยังไม่ได้เปิดบัตรบนเครื่อง'}
+                      ${p.has_active_access_code ? ' · มีรหัส 6 หลักรอใช้' : ''}
+                      ${p.access_code_locked ? ' · <span style="color:var(--danger);">รหัสเดิมถูกล็อก (ลองผิดเกินกำหนด)</span>' : ''}
+                      ${p.checkin_count > 0 ? ` · เช็กอินแล้ว ${p.checkin_count} แมตช์` : ''}
+                    </div>
+                    ${p.revoked_reason ? `<div style="font-size:11px;color:var(--danger);margin-top:2px;">${esc(p.revoked_reason)}</div>` : ''}
+                  </td>
+                  <td>
+                    ${canManagePasses ? `
+                      <div class="btn-row">
+                        ${p.portal_url && p.status === 'active' ? `
+                          <button class="btn btn-sm" data-copy-portal="${esc(p.portal_url)}">คัดลอกลิงก์</button>
+                          <button class="btn btn-primary btn-sm" data-issue-code="${esc(p.id)}" data-ath-name="${esc(p.full_name)}">${p.active_sessions_count > 0 || p.has_active_access_code ? 'ออกรหัสใหม่ (เปลี่ยนเครื่อง)' : 'ออกรหัส 6 หลัก'}</button>
+                        ` : ''}
+                        ${p.approved_categories.length > 0 ? `
+                          <button class="btn btn-warn btn-sm" data-reissue-pass="${esc(p.id)}" data-ath-name="${esc(p.full_name)}">ออกบัตรใหม่ (เปลี่ยน QR)</button>
+                        ` : ''}
+                        ${p.status === 'active' ? `
+                          <button class="btn btn-danger btn-sm" data-revoke-pass="${esc(p.id)}" data-ath-name="${esc(p.full_name)}">ยกเลิกบัตร</button>
+                        ` : ''}
+                      </div>
+                    ` : '<span style="color:var(--ink-soft);font-size:12px;">ดูข้อมูลอย่างเดียว</span>'}
+                  </td>
+                </tr>
+              `).join('') : '<tr><td colspan="5">ยังไม่มีบัตรนักกีฬาที่ออกในขอบเขตนี้</td></tr>'}
             </tbody>
           </table>
         </div>
@@ -176,6 +287,151 @@ export async function renderAthletes(container, ctx, params = {}) {
 
   container.querySelectorAll('[data-tab]').forEach((b) => {
     b.addEventListener('click', () => setParams({ ...params, tab: b.dataset.tab }));
+  });
+
+  // Pass faculty filter (Sports Lead / Admin)
+  const passFacFilter = container.querySelector('#pass-fac-filter');
+  if (passFacFilter) {
+    passFacFilter.addEventListener('change', (e) => {
+      setParams({ ...params, tab: 'passes', pass_faculty_id: e.target.value }, { replace: true });
+    });
+  }
+
+  async function copyText(text, successMsg) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(successMsg, 'success');
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      toast(successMsg, 'success');
+    }
+  }
+
+  function showIssuedCredentialsModal(title, data) {
+    const fullUrl = new URL('.' + data.portal_url, location.href).href;
+    openModal(title, `
+      <div class="callout callout-warn" style="font-size:12.5px;">
+        <strong>เดโมนี้ให้เปิดลิงก์ในแท็บใหม่ของเบราว์เซอร์เดิมเท่านั้น</strong><br>
+        รหัสนี้แสดงเพียงครั้งเดียว ใช้ยืนยันได้ 1 เครื่อง และยกเลิกสิทธิ์เครื่องเดิมอัตโนมัติ
+      </div>
+
+      <div class="form-field" style="margin-bottom:12px;">
+        <label class="form-label">1. ลิงก์ส่วนตัวสำหรับเปิดบัตร (${esc(data.full_name || data.pass?.full_name || '')})</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input class="input" id="cred-link-input" readonly value="${esc(fullUrl)}" style="flex:1;min-width:220px;" />
+          <button type="button" class="btn btn-sm" id="btn-copy-cred-link">คัดลอกลิงก์ส่วนตัว</button>
+          <a class="btn btn-ghost btn-sm" href="${esc(fullUrl)}" target="_blank" rel="noopener">เปิดทดสอบแท็บใหม่</a>
+        </div>
+      </div>
+
+      <div class="secret-code-box">
+        <div style="font-size:12px;font-weight:600;color:var(--ink-muted);">2. รหัสเปิดบัตร 6 หลัก (ใช้ครั้งเดียว)</div>
+        <div class="secret-code-digits" id="cred-code-val">${esc(data.access_code)}</div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-copy-cred-code">คัดลอกรหัส 6 หลัก</button>
+          ${data.revoked_sessions_count > 0 ? `<span class="badge badge-warn">ยกเลิกสิทธิ์เครื่องเดิมแล้ว ${data.revoked_sessions_count} เครื่อง</span>` : ''}
+        </div>
+      </div>
+    `, (body) => {
+      body.querySelector('#btn-copy-cred-link').addEventListener('click', () => copyText(fullUrl, 'คัดลอกลิงก์ส่วนตัวแล้ว'));
+      body.querySelector('#btn-copy-cred-code').addEventListener('click', () => copyText(data.access_code, 'คัดลอกรหัสเปิดบัตร 6 หลักแล้ว'));
+    });
+  }
+
+  // Copy personal link directly from pass row
+  container.querySelectorAll('[data-copy-portal]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const fullUrl = new URL('.' + btn.dataset.copyPortal, location.href).href;
+      copyText(fullUrl, 'คัดลอกลิงก์ส่วนตัวของนักกีฬาแล้ว');
+    });
+  });
+
+  // Issue initial / replacement 6-digit code
+  container.querySelectorAll('[data-issue-code]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      try {
+        const res = await apiPost(`/api/passes/${btn.dataset.issueCode}/access-code`, {});
+        showIssuedCredentialsModal(`ลิงก์และรหัสเปิดบัตร 6 หลัก: ${btn.dataset.athName}`, res);
+        await reload(true);
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  });
+
+  // Reissue pass (new QR + new portal link + new 6-digit code)
+  container.querySelectorAll('[data-reissue-pass]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const passId = btn.dataset.reissuePass;
+      const athName = btn.dataset.athName;
+      openModal(`ออกบัตรนักกีฬาใบใหม่ (เปลี่ยน QR): ${athName}`, `
+        <form id="form-reissue" class="form-grid">
+          <div class="form-field full">
+            <div class="callout callout-warn" style="margin-bottom:0;font-size:12.5px;">
+              การออกบัตรใหม่จะ<strong>ยกเลิก QR เดิมและสิทธิ์เครื่องเดิมทันที</strong> แม้จะบันทึกรูป PNG เก่าไว้ก็ใช้เช็กอินไม่ได้ แต่ประวัติการเช็กอินเดิมยังคงอยู่ครบถ้วน
+            </div>
+          </div>
+          <div class="form-field full">
+            <label class="form-label">เหตุผลการออกบัตรใหม่ *</label>
+            <input class="input" name="reason" required value="ภาพบัตรหลุด/เปลี่ยนเครื่อง ขอยกเลิก QR เดิมและออกบัตรใหม่" />
+          </div>
+          <div class="form-field full btn-row" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-warn">ยืนยันออกบัตรใหม่และสร้างรหัส 6 หลัก</button>
+          </div>
+        </form>
+      `, (body, close) => {
+        body.querySelector('#form-reissue').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const reason = new FormData(e.target).get('reason');
+          try {
+            const res = await apiPost(`/api/passes/${passId}/reissue`, { reason });
+            close();
+            showIssuedCredentialsModal(`ออกบัตรใหม่รุ่น v${res.pass.pass_version} สำเร็จ: ${athName}`, res);
+            await reload(true);
+          } catch (err) { toast(err.message, 'error'); }
+        });
+      });
+    });
+  });
+
+  // Revoke pass
+  container.querySelectorAll('[data-revoke-pass]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const passId = btn.dataset.revokePass;
+      const athName = btn.dataset.athName;
+      openModal(`ยกเลิกบัตรนักกีฬา: ${athName}`, `
+        <form id="form-revoke" class="form-grid">
+          <div class="form-field full">
+            <div class="callout callout-danger" style="margin-bottom:0;font-size:12.5px;">
+              เมื่อยกเลิกแล้ว รูป QR เดิมจะไม่สามารถใช้เช็กอินได้ และเครื่องที่เปิดบัตรอยู่จะถูกตัดสิทธิ์ทันที (ประวัติเช็กอินเดิมยังคงอยู่)
+            </div>
+          </div>
+          <div class="form-field full">
+            <label class="form-label">เหตุผลการยกเลิกบัตร *</label>
+            <input class="input" name="reason" required placeholder="เช่น บัตรหลุดหรือยกเลิกสิทธิ์ชั่วคราว" />
+          </div>
+          <div class="form-field full btn-row" style="justify-content:flex-end;">
+            <button type="submit" class="btn btn-danger">ยืนยันยกเลิกบัตร</button>
+          </div>
+        </form>
+      `, (body, close) => {
+        body.querySelector('#form-revoke').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const reason = new FormData(e.target).get('reason');
+          try {
+            await apiPost(`/api/passes/${passId}/revoke`, { reason });
+            toast('ยกเลิกบัตรนักกีฬาและตัดสิทธิ์เครื่องเดิมเรียบร้อยแล้ว', 'success');
+            close();
+            await reload();
+          } catch (err) { toast(err.message, 'error'); }
+        });
+      });
+    });
   });
 
   // Add Athlete

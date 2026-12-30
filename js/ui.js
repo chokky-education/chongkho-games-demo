@@ -77,7 +77,18 @@ export function statusBadge(status) {
     waiting: ['รอมาถึงจุดรวมตัว', 'badge badge-warn'],
     accessible: ['เข้าถึงได้ตามสิทธิ์', 'badge badge-green'],
     moved: ['ไฟล์ถูกย้าย (รอเชื่อมใหม่)', 'badge badge-red'],
-    revoked: ['สิทธิ์ถูกถอน', 'badge badge-red'],
+    revoked: ['ยกเลิกแล้ว', 'badge badge-red'],
+    active: ['ใช้งานได้', 'badge badge-green'],
+    suspended: ['ระงับสิทธิ์ชั่วคราว', 'badge badge-warn'],
+    expired: ['หมดอายุแล้ว', 'badge badge-red'],
+    locked: ['ล็อกรายชื่อแล้ว', 'badge badge-green'],
+    not_prepared: ['ใช้รายชื่ออนุมัติ (ยังไม่จัดตัวจริง)', 'badge'],
+    not_open_yet: ['ยังไม่เปิดเช็กอิน', 'badge badge-blue'],
+    closed_manual: ['ปิดรับเช็กอินแล้ว', 'badge badge-red'],
+    closed_expired: ['หมดเวลาเช็กอินแล้ว', 'badge badge-red'],
+    unscheduled: ['ยังไม่กำหนดเวลา', 'badge'],
+    starter: ['ตัวจริง', 'badge badge-green'],
+    substitute: ['สำรอง', 'badge badge-blue'],
   };
   const [label, cls] = map[status] || [status || '-', 'badge'];
   return `<span class="${cls}">${esc(label)}</span>`;

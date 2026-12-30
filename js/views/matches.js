@@ -1,14 +1,21 @@
-import { apiGet, apiPost } from '../api.js';
-import { esc, fmtDateThai, facPill, statusBadge, openModal, toast } from '../ui.js';
-import { icon } from '../icons.js';
+import { apiGet, apiPost } from '../api.js?v=1.1.0';
+import { esc, fmtDateThai, facPill, statusBadge, openModal, toast } from '../ui.js?v=1.1.0';
+import { icon } from '../icons.js?v=1.1.0';
+import { renderCheckinStation } from './checkin_station.js?v=1.1.0';
 
 export async function renderMatches(container, ctx, params = {}) {
   const { user, bootstrap, reload, setParams } = ctx;
   const canSeeProtests = ['president', 'director', 'sports_lead', 'field_staff', 'club', 'admin_year'].includes(user.role);
+  const canSeeCheckin = ['field_staff', 'sports_lead', 'club', 'director', 'president', 'admin_year'].includes(user.role);
+  const canOpenStation = m => canSeeCheckin && m.status !== 'finished'
+    && (user.role !== 'club' || [m.home_faculty_id, m.away_faculty_id].includes(user.faculty_id))
+    && (user.role !== 'field_staff' || !user.venue_scope || user.venue_scope === m.venue_id);
   const requestedTab = params.tab || (user.role === 'judge' ? 'contests' : 'matches');
   const activeTab = requestedTab === 'protests' && !canSeeProtests
     ? (user.role === 'judge' ? 'contests' : 'matches')
-    : requestedTab;
+    : requestedTab === 'checkin' && !canSeeCheckin
+      ? (user.role === 'judge' ? 'contests' : 'matches')
+      : requestedTab;
 
   const [matchData, standData, contestData, protestData] = await Promise.all([
     apiGet('/api/matches'),
@@ -29,13 +36,14 @@ export async function renderMatches(container, ctx, params = {}) {
 
   container.innerHTML = `
     <div class="tabs">
-      <button class="tab-btn ${activeTab === 'matches' ? 'active' : ''}" data-tab="matches">เช็กอิน สกอร์สด และรับรองผล (${matches.length})</button>
+      <button class="tab-btn ${activeTab === 'matches' ? 'active' : ''}" data-tab="matches">ผลแข่ง สกอร์สด และรับรองผล (${matches.length})</button>
+      ${canSeeCheckin ? `<button class="tab-btn ${activeTab === 'checkin' ? 'active' : ''}" data-tab="checkin">${user.role === 'club' ? 'ติดตามเช็กอิน & จัดตัวจริง/สำรอง' : 'จุดรายงานตัว QR & เวลาเช็กอิน'}</button>` : ''}
       ${canSeeProtests ? `<button class="tab-btn ${activeTab === 'protests' ? 'active' : ''}" data-tab="protests">ข้อประท้วงและพักผล (${protests.length})</button>` : ''}
       <button class="tab-btn ${activeTab === 'medals' ? 'active' : ''}" data-tab="medals">เหรียญรางวัลและถ้วยรวม</button>
       <button class="tab-btn ${activeTab === 'contests' ? 'active' : ''}" data-tab="contests">ประกวดเชียร์และพาเหรด</button>
     </div>
 
-    ${activeTab === 'matches' ? `
+    ${activeTab === 'checkin' && canSeeCheckin ? `<div id="matches-checkin-host"></div>` : activeTab === 'matches' ? `
       <div class="panel">
         <div class="panel-head">
           <div>
@@ -73,12 +81,15 @@ export async function renderMatches(container, ctx, params = {}) {
               <div style="display:flex;gap:12px;flex-wrap:wrap;">
                 <span>${fmtDateThai(m.match_date)} ${esc(m.start_time || '')} น.</span>
                 <span>${esc(m.venue_name || '-')}</span>
-                <span>เช็กอิน: ${m.checkin?.checked_in ? `<strong style="color:var(--brand);">เรียบร้อย (รายชื่อรุ่น ${m.checkin.home_roster_version || 1}/${m.checkin.away_roster_version || 1})</strong>` : 'ยังไม่เช็กอิน'}</span>
+                <span>เช็กอิน: ${m.individual_checkin_count > 0 ? `<strong style="color:var(--brand);">รายงานตัวแล้ว ${m.individual_checkin_count} คน</strong>` : m.checkin?.checked_in ? `<strong style="color:var(--brand);">เรียบร้อย (รายชื่อรุ่น ${m.checkin.home_roster_version || 1}/${m.checkin.away_roster_version || 1})</strong>` : 'ยังไม่เช็กอิน'}</span>
+                ${m.checkin_window ? `<span>ช่วงเช็กอิน: ${m.checkin_window.is_open ? '<strong style="color:var(--brand);">เปิดอยู่</strong>' : esc(m.checkin_window.status_label || '-')}</span>` : ''}
                 ${m.home_roster_version ? `<span>รุ่นรายชื่อล่าสุด: ${m.home_roster_version} / ${m.away_roster_version || '-'}</span>` : ''}
               </div>
               <div class="btn-row">
+                ${canOpenStation(m) && m.home_faculty_id && m.away_faculty_id && m.result_status !== 'approved' ? `
+                  <button class="btn btn-sm" data-open-checkin="${esc(m.id)}">${user.role === 'club' ? 'จัดตัวจริง/ติดตามเช็กอิน' : 'จุดรายงานตัว QR'}</button>
+                ` : ''}
                 ${isFieldOrSports && m.home_faculty_id && m.away_faculty_id && m.result_status !== 'approved' ? `
-                  <button class="btn btn-sm" data-checkin="${esc(m.id)}">เช็กอินสนาม</button>
                   <button class="btn btn-sm" data-score="${esc(m.id)}" data-mode="live">อัปเดตสกอร์สด</button>
                   <button class="btn btn-primary btn-sm" data-score="${esc(m.id)}" data-mode="submit_final">ส่งผลจบเกม</button>
                 ` : ''}
@@ -264,14 +275,18 @@ export async function renderMatches(container, ctx, params = {}) {
     b.addEventListener('click', () => setParams({ ...params, tab: b.dataset.tab }));
   });
 
-  // Check-in
-  container.querySelectorAll('[data-checkin]').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      try {
-        const res = await apiPost(`/api/matches/${btn.dataset.checkin}/checkin`, { home_count: 11, away_count: 11 });
-        toast(`บันทึกเช็กอินสำเร็จ (รายชื่อรุ่น ${res.checkin.home_roster_version}/${res.checkin.away_roster_version})`, 'success');
-        await reload();
-      } catch (err) { toast(err.message, 'error'); }
+  if (activeTab === 'checkin' && canSeeCheckin) {
+    const host = container.querySelector('#matches-checkin-host');
+    if (host) {
+      await renderCheckinStation(host, ctx, params);
+    }
+    return;
+  }
+
+  // Open individual QR check-in / club lineup station for this match
+  container.querySelectorAll('[data-open-checkin]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setParams({ ...params, tab: 'checkin', match_id: btn.dataset.openCheckin });
     });
   });
 

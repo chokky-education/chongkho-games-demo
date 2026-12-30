@@ -1,6 +1,6 @@
-import { apiGet, apiPost } from '../api.js';
-import { esc, fmtDateThai, fmtTime24, facPill, statusBadge, openModal, toast } from '../ui.js';
-import { icon } from '../icons.js';
+import { apiGet, apiPost } from '../api.js?v=1.1.0';
+import { esc, fmtDateThai, fmtTime24, facPill, statusBadge, openModal, toast } from '../ui.js?v=1.1.0';
+import { icon } from '../icons.js?v=1.1.0';
 
 export async function renderSupport(container, ctx, params = {}) {
   const { user, reload, setParams } = ctx;

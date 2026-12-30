@@ -1,10 +1,14 @@
 <!DOCTYPE html>
 <html lang="th">
-<head><link rel="icon" href="data:,"><meta name="robots" content="noindex"><script src="./sql-wasm.js"></script>
+<head>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <script src="./sql-wasm.js"></script>
+  <script src="./sha256.min.js"></script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ชงโคเกมส์ 2569 — ระบบบริหารจัดการมหกรรมกีฬาภายใน มรภ.บ้านสมเด็จเจ้าพระยา</title>
-  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./styles.css?v=1.1.0" />
 </head>
 <body>
   <div id="offline-banner" class="offline-banner hidden" role="alert">
@@ -70,10 +74,10 @@
       </header>
 
       <div id="demo-notice-bar" role="note" style="background:var(--warn-soft);border-bottom:1px solid var(--warn-border);color:#78350f;font-size:12px;padding:6px 14px;line-height:1.4;">
-        ข้อมูลตัวอย่างสำหรับสาธิตระบบ — รายชื่อ ช่องทางติดต่อ และสูตรคะแนนที่แสดงไม่ใช่ข้อมูลทางการ
+        เดโม v1.1 · ข้อมูลจำลองเก็บในเบราว์เซอร์นี้เท่านั้น กรุณางดกรอกข้อมูลจริง
       </div>
 
-      <div style="background:#fff2cf;color:#614408;text-align:center;padding:6px;font-size:14px">เดโมชงโคเกมส์ · ข้อมูลจำลองแยกตามเบราว์เซอร์ กรุณางดกรอกข้อมูลจริง</div><main id="app-content" class="content" tabindex="-1">
+      <main id="app-content" class="content" tabindex="-1">
         <div class="loading-box">กำลังโหลดระบบชงโคเกมส์ 2569...</div>
       </main>
     </div>
@@ -86,6 +90,8 @@
   <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true"></div>
   <div id="toast-root" class="toast-root" aria-live="polite"></div>
 
-  <script type="module" src="./js/app.js"></script>
+  <script src="./vendor/qrcode.js"></script>
+  <script src="./vendor/jsQR.js"></script>
+  <script type="module" src="./js/app.js?v=1.1.0"></script>
 </body>
 </html>

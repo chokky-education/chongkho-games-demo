@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:,">
+  <script src="./sql-wasm.js"></script>
+  <script src="./sha256.min.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>บัตรนักกีฬาดิจิทัล — ชงโคเกมส์ 2569 (มรภ.บ้านสมเด็จเจ้าพระยา)</title>
+  <link rel="stylesheet" href="./styles.css?v=1.1.0" />
+</head>
+<body class="portal-body">
+  <div id="portal-offline-banner" class="offline-banner hidden" role="alert">
+    <span>ขณะนี้ออฟไลน์ — สามารถแสดงรูป PNG บัตรที่บันทึกไว้ได้ แต่ข้อมูลตารางและสถานะเช็กอินจะอัปเดตเมื่อกลับมาออนไลน์</span>
+  </div>
+
+  <div class="portal-shell"><div class="callout callout-warn" style="font-size:13px;margin:8px">เดโม v1.1 · เปิดบัตรในเบราว์เซอร์และโปรไฟล์เดียวกับที่ออกรหัส ใช้เฉพาะข้อมูลจำลอง</div>
+    <header class="portal-header">
+      <div class="portal-brand">
+        <div class="brand-mark" aria-hidden="true">ช</div>
+        <div>
+          <div class="portal-title">บัตรนักกีฬา ชงโคเกมส์ 2569</div>
+          <div id="portal-sub" class="portal-sub">มรภ.บ้านสมเด็จเจ้าพระยา · หน้าเฉพาะบุคคล</div>
+        </div>
+      </div>
+      <div id="portal-header-actions"></div>
+    </header>
+
+    <main id="portal-main" class="portal-main">
+      <div class="loading-box">กำลังตรวจสอบสิทธิ์บัตรนักกีฬา...</div>
+    </main>
+
+    <nav id="portal-tabs" class="portal-bottom-tabs hidden" aria-label="เมนูนักกีฬา"></nav>
+  </div>
+
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script src="./vendor/qrcode.js"></script>
+  <script type="module" src="./js/athlete_portal.js?v=1.1.0"></script>
+</body>
+</html>
